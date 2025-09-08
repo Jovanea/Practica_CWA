@@ -1,0 +1,214 @@
+﻿@page "/book-management"
+@using BlazorWebAppUTM.Data
+@using BlazorWebAppUTM.Services
+@inject IBookService BookService
+
+<PageTitle>Book Management</PageTitle>
+
+<h3>Book Management</h3>
+
+<div class="row">
+    <div class="col-md-6">
+        <h4>Add Book</h4>
+        <EditForm Model="_newBook" OnValidSubmit="AddBook" OnInvalidSubmit="HandleInvalidSubmit" FormName="add-book-form">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="mb-3">
+                <label class="form-label">Title:</label>
+                <InputText @bind-Value="_newBook.Title" class="form-control" />
+                <ValidationMessage For="@(() => _newBook.Title)" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Author:</label>
+                <InputText @bind-Value="_newBook.Author" class="form-control" />
+                <ValidationMessage For="@(() => _newBook.Author)" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Genre:</label>
+                <InputText @bind-Value="_newBook.Genre" class="form-control" />
+                <ValidationMessage For="@(() => _newBook.Genre)" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">ISBN:</label>
+                <InputText @bind-Value="_newBook.Isbn" class="form-control" />
+                <ValidationMessage For="@(() => _newBook.Isbn)" />
+            </div>
+            <button type="submit" class="btn btn-primary" disabled="@_isSaving">
+                @if (_isSaving)
+                {
+                    <span class="spinner-border spinner-border-sm me-2"></span>
+                }
+                Add Book
+            </button>
+
+            // Show error if present
+            @if (!string.IsNullOrEmpty(_addBookError))
+            {
+                <div class="alert alert-danger">@_addBookError</div>
+            }
+            <div class="alert alert-info mt-2">
+                <strong>Debug Info:</strong><br />
+                Title: @_newBook.Title<br />
+                Author: @_newBook.Author<br />
+                Genre: @_newBook.Genre<br />
+                ISBN: @_newBook.Isbn
+            </div>
+        </EditForm>
+    </div>
+    <div class="col-md-6">
+        <h4>Books List</h4>
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Author</th>
+                    <th>Genre</th>
+                    <th>ISBN</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var book in _books)
+                {
+                    <tr>
+                        <td>@book.Title</td>
+                        <td>@book.Author</td>
+                        <td>@book.Genre</td>
+                        <td>@book.Isbn</td>
+                        <td>
+                            <button class="btn btn-sm btn-warning me-2" @onclick="() => EditBook(book)">Edit</button>
+                            <button class="btn btn-sm btn-danger" @onclick="() => DeleteBook(book.Id)">Delete</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (_editingBook != null)
+{
+    <div class="modal show d-block" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Edit Book</h5>
+                    <button type="button" class="btn-close" @onclick="CancelEdit"></button>
+                </div>
+                <EditForm Model="_editingBook" OnValidSubmit="SaveEdit" FormName="edit-book-form">
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Title:</label>
+                            <InputText @bind-Value="_editingBook.Title" class="form-control" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Author:</label>
+                            <InputText @bind-Value="_editingBook.Author" class="form-control" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Genre:</label>
+                            <InputText @bind-Value="_editingBook.Genre" class="form-control" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">ISBN:</label>
+                            <InputText @bind-Value="_editingBook.Isbn" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-primary">Save</button>
+                        <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Cancel</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+    <div class="modal-backdrop fade show"></div>
+}
+
+<button class="btn btn-secondary mt-2" @onclick="TestButtonClick">Test Button: @_testCounter</button>
+
+@code {
+    private List<Book> _books = new();
+    private Book _newBook = new();
+    private Book? _editingBook;
+    private bool _isSaving;
+    private string? _addBookError;
+
+    private Guid _componentId = Guid.NewGuid();
+    private int _testCounter = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Console.WriteLine($"BookManagement initialized: {_componentId}");
+        await LoadBooks();
+    }
+
+    private async Task LoadBooks()
+    {
+        _books = await BookService.GetAllBooksAsync();
+    }
+
+    private async Task AddBook()
+    {
+        _isSaving = true;
+        _addBookError = null;
+        try
+        {
+            Console.WriteLine($"AddBook called: Title={_newBook.Title}, Author={_newBook.Author}, Genre={_newBook.Genre}, Isbn={_newBook.Isbn}, ComponentId={_componentId}");
+            await BookService.AddBookAsync(_newBook);
+            _newBook = new Book(); // Only reset after successful add
+            await LoadBooks();
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            _addBookError = $"Error adding book: {ex.Message}";
+            Console.WriteLine(_addBookError);
+            // Do not reset _newBook here, so user input is preserved
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private void EditBook(Book book)
+    {
+        _editingBook = new Book { Id = book.Id, Title = book.Title, Author = book.Author, Genre = book.Genre, Isbn = book.Isbn };
+    }
+
+    private async Task SaveEdit()
+    {
+        if (_editingBook != null)
+        {
+            await BookService.UpdateBookAsync(_editingBook);
+            _editingBook = null;
+            await LoadBooks();
+        }
+    }
+
+    private void CancelEdit()
+    {
+        _editingBook = null;
+    }
+
+    private async Task DeleteBook(int id)
+    {
+        await BookService.DeleteBookAsync(id);
+        await LoadBooks();
+    }
+
+    private void HandleInvalidSubmit()
+    {
+        Console.WriteLine($"HandleInvalidSubmit called. Title='{_newBook.Title}', Author='{_newBook.Author}', Genre='{_newBook.Genre}', Isbn='{_newBook.Isbn}', ComponentId={_componentId}");
+        _addBookError = "Validation failed. Please check all fields.";
+        StateHasChanged();
+    }
+
+    private void TestButtonClick()
+    {
+        _testCounter++;
+        Console.WriteLine($"Test button clicked. Counter: {_testCounter}, ComponentId: {_componentId}");
+    }
+}

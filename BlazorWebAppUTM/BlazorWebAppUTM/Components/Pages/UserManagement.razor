@@ -1,0 +1,180 @@
+@page "/user-management"
+@using BlazorWebAppUTM.Data
+@using BlazorWebAppUTM.Services
+@inject IBookService BookService
+<PageTitle>Book Management</PageTitle>
+
+<h3>Book Management - CQRS Demo</h3>
+
+<div class="row">
+    <div class="col-md-6">
+        <h4>Add Book (Command)</h4>
+        <EditForm Model="_addBookModel" OnValidSubmit="AddBook">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="mb-3">
+                <label class="form-label">Title:</label>
+                <InputText @bind-Value="_addBookModel.Title" class="form-control" placeholder="Book Title" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Author:</label>
+                <InputText @bind-Value="_addBookModel.Author" class="form-control" placeholder="Author Name" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">ISBN:</label>
+                <InputText @bind-Value="_addBookModel.Isbn" class="form-control" placeholder="ISBN Number" />
+            </div>
+
+            <button type="submit" class="btn btn-primary" disabled="@_isAdding">
+                @if (_isAdding)
+                {
+                    <span class="spinner-border spinner-border-sm me-2"></span>
+                }
+                Add Book
+            </button>
+        </EditForm>
+    </div>
+
+    <div class="col-md-6">
+        <h4>Get Book (Query)</h4>
+        <div class="mb-3">
+            <label class="form-label">Book ID:</label>
+            <InputText @bind-Value="_bookId" class="form-control" placeholder="Enter book ID" />
+        </div>
+        <button @onclick="GetBook" class="btn btn-secondary" disabled="@_isLoading">
+            @if (_isLoading)
+            {
+                <span class="spinner-border spinner-border-sm me-2"></span>
+            }
+            Get Book
+        </button>
+
+        @if (_currentBook != null)
+        {
+            <div class="mt-3 card">
+                <div class="card-body">
+                    <h5 class="card-title">Book Details</h5>
+                    <p><strong>ID:</strong> @_currentBook.Id</p>
+                    <p><strong>Title:</strong> @_currentBook.Title</p>
+                    <p><strong>Author:</strong> @_currentBook.Author</p>
+                    <p><strong>ISBN:</strong> @_currentBook.Isbn</p>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(_message))
+{
+    <div class="alert @(_isError ? "alert-danger" : "alert-success") mt-3">
+        @_message
+    </div>
+}
+
+<div class="mt-4">
+    <h5>CQRS Pattern Information</h5>
+    <div class="alert alert-info">
+        <p><strong>Commands:</strong> Handle write operations (Create, Update, Delete)</p>
+        <p><strong>Queries:</strong> Handle read operations (Select, Get)</p>
+        <p><strong>Benefits:</strong> Separation of concerns, scalability, maintainability</p>
+        <p><strong>Implementation:</strong> Using MediatR for message routing and handlers for business logic</p>
+    </div>
+</div>
+
+@code {
+    private AddBookModel _addBookModel = new();
+    private string _bookId = string.Empty;
+    private Book? _currentBook;
+    private bool _isAdding;
+    private bool _isLoading;
+    private string _message = string.Empty;
+    private bool _isError;
+
+    private async Task AddBook()
+    {
+        _isAdding = true;
+
+        try
+        {
+            var book = new Book
+            {
+                Title = _addBookModel.Title,
+                Author = _addBookModel.Author,
+                Isbn = _addBookModel.Isbn,
+                Genre = string.Empty
+            };
+
+            var result = await BookService.AddBookAsync(book);
+
+            if (result != null && result.Id > 0)
+            {
+                _message = $"Book added successfully with ID: {result.Id.ToString()}";
+                _isError = false;
+                _addBookModel = new();
+            }
+            else
+            {
+                _message = "Failed to add book";
+                _isError = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            _message = $"Error: {ex.Message}";
+            _isError = true;
+        }
+        finally
+        {
+            _isAdding = false;
+        }
+    }
+
+    private async Task GetBook()
+    {
+        if (string.IsNullOrWhiteSpace(_bookId) || !int.TryParse(_bookId, out var id))
+        {
+            _message = "Please enter a valid numeric Book ID.";
+            _isError = true;
+            return;
+        }
+
+        _isLoading = true;
+        _message = string.Empty;
+
+        try
+        {
+            _currentBook = await BookService.GetBookByIdAsync(id);
+
+            if (_currentBook == null)
+            {
+                _message = "Book not found";
+                _isError = true;
+            }
+            else
+            {
+                _message = "Book retrieved successfully";
+                _isError = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            _message = $"Error: {ex.Message}";
+            _isError = true;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    public class AddBookModel
+    {
+        public string Title { get; set; } = string.Empty;
+        public string Author { get; set; } = string.Empty;
+        public string Isbn { get; set; } = string.Empty;
+        public DateTime PublishedDate { get; set; } = DateTime.Now;
+    }
+}
