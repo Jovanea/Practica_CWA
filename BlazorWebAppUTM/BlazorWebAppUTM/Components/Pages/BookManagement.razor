@@ -140,7 +140,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        Console.WriteLine($"BookManagement initialized: {_componentId}");
+        Console.WriteLine($"[OnInitializedAsync] BookManagement initialized: {{_componentId}} | _newBook: Title='{{_newBook.Title}}', Author='{{_newBook.Author}}', Genre='{{_newBook.Genre}}', Isbn='{{_newBook.Isbn}}'");
         await LoadBooks();
     }
 
@@ -151,21 +151,25 @@
 
     private async Task AddBook()
     {
+        Console.WriteLine($"[AddBook] Before: Title='{{_newBook.Title}}', Author='{{_newBook.Author}}', Genre='{{_newBook.Genre}}', Isbn='{{_newBook.Isbn}}'");
         _isSaving = true;
         _addBookError = null;
         try
         {
-            Console.WriteLine($"AddBook called: Title={_newBook.Title}, Author={_newBook.Author}, Genre={_newBook.Genre}, Isbn={_newBook.Isbn}, ComponentId={_componentId}");
             await BookService.AddBookAsync(_newBook);
-            _newBook = new Book(); // Only reset after successful add
+            // Clear properties instead of assigning new instance
+            _newBook.Title = string.Empty;
+            _newBook.Author = string.Empty;
+            _newBook.Genre = string.Empty;
+            _newBook.Isbn = string.Empty;
             await LoadBooks();
             StateHasChanged();
+            Console.WriteLine($"[AddBook] After: Cleared _newBook");
         }
         catch (Exception ex)
         {
             _addBookError = $"Error adding book: {ex.Message}";
-            Console.WriteLine(_addBookError);
-            // Do not reset _newBook here, so user input is preserved
+            Console.WriteLine($"[AddBook] Exception: {{_addBookError}}");
         }
         finally
         {
@@ -201,7 +205,7 @@
 
     private void HandleInvalidSubmit()
     {
-        Console.WriteLine($"HandleInvalidSubmit called. Title='{_newBook.Title}', Author='{_newBook.Author}', Genre='{_newBook.Genre}', Isbn='{_newBook.Isbn}', ComponentId={_componentId}");
+        Console.WriteLine($"[HandleInvalidSubmit] Title='{{_newBook.Title}}', Author='{{_newBook.Author}}', Genre='{{_newBook.Genre}}', Isbn='{{_newBook.Isbn}}', ComponentId={{_componentId}}");
         _addBookError = "Validation failed. Please check all fields.";
         StateHasChanged();
     }
