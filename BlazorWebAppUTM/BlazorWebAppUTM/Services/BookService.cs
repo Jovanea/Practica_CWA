@@ -22,7 +22,23 @@ namespace BlazorWebAppUTM.Services
 
         public async Task<List<Book>> GetAllBooksAsync()
         {
-            return await _context.Books.ToListAsync();
+            try
+            {
+                Console.WriteLine("[BookService.GetAllBooksAsync] Starting to fetch books from database...");
+                var books = await _context.Books.AsNoTracking().ToListAsync();
+                Console.WriteLine($"[BookService.GetAllBooksAsync] Found {books.Count} books in database");
+                foreach (var book in books)
+                {
+                    Console.WriteLine($"[BookService.GetAllBooksAsync] Book: Id={book.Id}, Title='{book.Title}', Author='{book.Author}', Genre='{book.Genre}', ISBN='{book.Isbn}'");
+                }
+                return books;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[BookService.GetAllBooksAsync] Error: {ex.Message}");
+                Console.WriteLine($"[BookService.GetAllBooksAsync] Stack trace: {ex.StackTrace}");
+                throw;
+            }
         }
 
         public async Task<Book?> GetBookByIdAsync(int id)
@@ -32,9 +48,23 @@ namespace BlazorWebAppUTM.Services
 
         public async Task<Book> AddBookAsync(Book book)
         {
-            _context.Books.Add(book);
-            await _context.SaveChangesAsync();
-            return book;
+            try
+            {
+                Console.WriteLine($"[BookService.AddBookAsync] Adding book: Title='{book.Title}', Author='{book.Author}'");
+                _context.Books.Add(book);
+                await _context.SaveChangesAsync();
+                
+                // Detach the entity to prevent tracking issues
+                _context.Entry(book).State = EntityState.Detached;
+                
+                Console.WriteLine($"[BookService.AddBookAsync] Book added successfully with ID: {book.Id}");
+                return book;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[BookService.AddBookAsync] Error: {ex.Message}");
+                throw;
+            }
         }
 
         public async Task<Book?> UpdateBookAsync(Book book)
@@ -58,4 +88,3 @@ namespace BlazorWebAppUTM.Services
         }
     }
 }
-

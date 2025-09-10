@@ -17,6 +17,7 @@ COPY ["BlazorWebAppUTM/BlazorWebAppUTM.Client/BlazorWebAppUTM.Client.csproj", "B
 RUN dotnet restore "./BlazorWebAppUTM/BlazorWebAppUTM/BlazorWebAppUTM.csproj"
 COPY . .
 WORKDIR "/src/BlazorWebAppUTM/BlazorWebAppUTM"
+WORKDIR "/src/BlazorWebAppUTM/BlazorWebAppUTM"
 RUN dotnet build "./BlazorWebAppUTM.csproj" -c $BUILD_CONFIGURATION -o /app/build
 
 # This stage is used to publish the service project to be copied to the final stage

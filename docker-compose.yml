@@ -4,3 +4,21 @@ services:
     build:
       context: .
       dockerfile: BlazorWebAppUTM/BlazorWebAppUTM/Dockerfile
+    depends_on:
+      - sqlserver
+    environment:
+      - ConnectionStrings__DefaultConnection=Server=sqlserver,1433;Database=WebApp;User Id=sa;Password=VeryStr0ngP@ssw0rd;TrustServerCertificate=True;
+    ports:
+      - "8080:8080"
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=VeryStr0ngP@ssw0rd
+      - MSSQL_PID=Express
+    ports:
+      - "11433:1433"
+    volumes:
+      - sqlserverdata:/var/opt/mssql
+volumes:
+  sqlserverdata:

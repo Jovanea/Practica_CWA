@@ -2,6 +2,7 @@
 @using BlazorWebAppUTM.Data
 @using BlazorWebAppUTM.Services
 @inject IBookService BookService
+@rendermode InteractiveServer
 
 <PageTitle>Book Management</PageTitle>
 
@@ -10,7 +11,7 @@
 <div class="row">
     <div class="col-md-6">
         <h4>Add Book</h4>
-        <EditForm Model="_newBook" OnValidSubmit="AddBook" OnInvalidSubmit="HandleInvalidSubmit" FormName="add-book-form">
+        <EditForm Model="_newBook" OnValidSubmit="AddBook" OnInvalidSubmit="HandleInvalidSubmit">
             <DataAnnotationsValidator />
             <ValidationSummary />
 
@@ -42,18 +43,7 @@
                 Add Book
             </button>
 
-            // Show error if present
-            @if (!string.IsNullOrEmpty(_addBookError))
-            {
-                <div class="alert alert-danger">@_addBookError</div>
-            }
-            <div class="alert alert-info mt-2">
-                <strong>Debug Info:</strong><br />
-                Title: @_newBook.Title<br />
-                Author: @_newBook.Author<br />
-                Genre: @_newBook.Genre<br />
-                ISBN: @_newBook.Isbn
-            </div>
+            
         </EditForm>
     </div>
     <div class="col-md-6">
@@ -96,7 +86,7 @@
                     <h5 class="modal-title">Edit Book</h5>
                     <button type="button" class="btn-close" @onclick="CancelEdit"></button>
                 </div>
-                <EditForm Model="_editingBook" OnValidSubmit="SaveEdit" FormName="edit-book-form">
+                <EditForm Model="_editingBook" OnValidSubmit="SaveEdit">
                     <div class="modal-body">
                         <div class="mb-3">
                             <label class="form-label">Title:</label>
@@ -126,8 +116,6 @@
     <div class="modal-backdrop fade show"></div>
 }
 
-<button class="btn btn-secondary mt-2" @onclick="TestButtonClick">Test Button: @_testCounter</button>
-
 @code {
     private List<Book> _books = new();
     private Book _newBook = new();
@@ -146,30 +134,60 @@
 
     private async Task LoadBooks()
     {
-        _books = await BookService.GetAllBooksAsync();
+        try
+        {
+            Console.WriteLine($"[LoadBooks] Starting to load books...");
+            _books = await BookService.GetAllBooksAsync();
+            Console.WriteLine($"[LoadBooks] Loaded {_books.Count} books from database");
+            if (_books.Count > 0)
+            {
+                foreach (var book in _books)
+                {
+                    Console.WriteLine($"[LoadBooks] Book: Id={book.Id}, Title='{book.Title}', Author='{book.Author}'");
+                }
+            }
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[LoadBooks] Error loading books: {ex.Message}");
+            _addBookError = $"Error loading books: {ex.Message}";
+        }
     }
 
     private async Task AddBook()
     {
-        Console.WriteLine($"[AddBook] Before: Title='{{_newBook.Title}}', Author='{{_newBook.Author}}', Genre='{{_newBook.Genre}}', Isbn='{{_newBook.Isbn}}'");
+        Console.WriteLine($"[AddBook] Before: Title='{_newBook.Title}', Author='{_newBook.Author}', Genre='{_newBook.Genre}', Isbn='{_newBook.Isbn}'");
         _isSaving = true;
         _addBookError = null;
         try
         {
-            await BookService.AddBookAsync(_newBook);
-            // Clear properties instead of assigning new instance
+            // Create a copy of the book to avoid reference issues
+            var bookToAdd = new Book
+            {
+                Title = _newBook.Title,
+                Author = _newBook.Author,
+                Genre = _newBook.Genre,
+                Isbn = _newBook.Isbn
+            };
+            
+            await BookService.AddBookAsync(bookToAdd);
+            
+            // Clear the form
             _newBook.Title = string.Empty;
             _newBook.Author = string.Empty;
             _newBook.Genre = string.Empty;
             _newBook.Isbn = string.Empty;
+            
+            // Reload books from database
             await LoadBooks();
-            StateHasChanged();
-            Console.WriteLine($"[AddBook] After: Cleared _newBook");
+            
+            Console.WriteLine($"[AddBook] After: Successfully added book and reloaded list");
         }
         catch (Exception ex)
         {
             _addBookError = $"Error adding book: {ex.Message}";
-            Console.WriteLine($"[AddBook] Exception: {{_addBookError}}");
+            Console.WriteLine($"[AddBook] Exception: {_addBookError}");
         }
         finally
         {
@@ -205,7 +223,7 @@
 
     private void HandleInvalidSubmit()
     {
-        Console.WriteLine($"[HandleInvalidSubmit] Title='{{_newBook.Title}}', Author='{{_newBook.Author}}', Genre='{{_newBook.Genre}}', Isbn='{{_newBook.Isbn}}', ComponentId={{_componentId}}");
+        Console.WriteLine($"[HandleInvalidSubmit] Title='{_newBook.Title}', Author='{_newBook.Author}', Genre='{_newBook.Genre}', Isbn='{_newBook.Isbn}', ComponentId={_componentId}");
         _addBookError = "Validation failed. Please check all fields.";
         StateHasChanged();
     }
